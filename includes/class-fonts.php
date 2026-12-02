@@ -69,8 +69,10 @@ class Piensa_Cookie_Consent_Fonts {
 			$html,
 			function ( $url ) use ( $cached, &$queue ) {
 				$key = md5( $url );
-				if ( isset( $cached[ $key ] ) ) {
-					return (string) $cached[ $key ];
+				// Copies made before 2.1.2 may carry http:// in the link and
+				// inside their fonts.css; those are made again.
+				if ( isset( $cached[ $key ] ) && ! self::is_insecure( (string) $cached[ $key ] ) ) {
+					return self::scheme_relative( (string) $cached[ $key ] );
 				}
 				$queue[ $key ] = $url;
 				return null;
@@ -143,6 +145,33 @@ class Piensa_Cookie_Consent_Fonts {
 	}
 
 	/**
+	 * Drop the scheme from a URL so it follows the page's.
+	 *
+	 * The copy is made from cron, where WordPress often does not know the site
+	 * is served over HTTPS (behind LiteSpeed or a proxy) and builds http://
+	 * upload URLs. emedemuro.es then requested its fonts over http:// from an
+	 * https:// page and the browser blocked them as mixed content.
+	 *
+	 * @param string $url URL.
+	 *
+	 * @return string
+	 */
+	public static function scheme_relative( $url ) {
+		return (string) preg_replace( '#^https?:(?=//)#i', '', (string) $url );
+	}
+
+	/**
+	 * Whether a stored copy was saved with an http:// address.
+	 *
+	 * @param string $url Stored stylesheet URL.
+	 *
+	 * @return bool
+	 */
+	public static function is_insecure( $url ) {
+		return 0 === stripos( (string) $url, 'http:' );
+	}
+
+	/**
 	 * Download one stylesheet and its font files.
 	 *
 	 * @param string $url Google Fonts stylesheet URL.
@@ -180,7 +209,7 @@ class Piensa_Cookie_Consent_Fonts {
 		$failed = false;
 		$css    = (string) preg_replace_callback(
 			'#url\((["\']?)(https://fonts\.gstatic\.com/[^"\')]+)\1\)#i',
-			function ( $found ) use ( $dir, $base, $args, &$failed ) {
+			function ( $found ) use ( $dir, $args, &$failed ) {
 				$ext  = pathinfo( (string) wp_parse_url( $found[2], PHP_URL_PATH ), PATHINFO_EXTENSION );
 				$name = md5( $found[2] ) . '.' . ( $ext !== '' ? $ext : 'woff2' );
 				$file = $dir . '/' . $name;
@@ -194,7 +223,9 @@ class Piensa_Cookie_Consent_Fonts {
 					file_put_contents( $file, wp_remote_retrieve_body( $font ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 				}
 
-				return 'url(' . $base . '/' . $name . ')';
+				// Relative to fonts.css, so the scheme the cron saw never
+				// reaches the page.
+				return 'url(' . $name . ')';
 			},
 			$css
 		);
@@ -208,7 +239,7 @@ class Piensa_Cookie_Consent_Fonts {
 
 		$cached         = get_option( self::OPTION, [] );
 		$cached         = is_array( $cached ) ? $cached : [];
-		$cached[ $key ] = set_url_scheme( $base . '/fonts.css' );
+		$cached[ $key ] = self::scheme_relative( $base . '/fonts.css' );
 		update_option( self::OPTION, $cached, false );
 
 		return true;

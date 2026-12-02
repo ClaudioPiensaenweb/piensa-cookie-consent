@@ -26,6 +26,13 @@ if ( ! function_exists( 'esc_url' ) ) {
 require_once __DIR__ . '/../includes/class-fonts.php';
 
 return function ( $assert ) {
+	// Mixed content on emedemuro.es: the copy was made from cron with http://.
+	$assert( '//emedemuro.es/wp-content/uploads/x/fonts.css' === Piensa_Cookie_Consent_Fonts::scheme_relative( 'http://emedemuro.es/wp-content/uploads/x/fonts.css' ), 'an http:// copy is served scheme-relative' );
+	$assert( '//emedemuro.es/a.css' === Piensa_Cookie_Consent_Fonts::scheme_relative( 'https://emedemuro.es/a.css' ), 'an https:// copy is served scheme-relative' );
+	$assert( Piensa_Cookie_Consent_Fonts::is_insecure( 'http://emedemuro.es/a.css' ), 'a copy stored with http:// is made again' );
+	$assert( ! Piensa_Cookie_Consent_Fonts::is_insecure( 'https://emedemuro.es/a.css' ), 'a copy stored with https:// is kept' );
+	$assert( ! Piensa_Cookie_Consent_Fonts::is_insecure( '//emedemuro.es/a.css' ), 'a scheme-relative copy is kept' );
+
 	$bricks = "<link rel='dns-prefetch' href='//fonts.googleapis.com' />\n"
 		. "<link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>\n"
 		. "<link rel='stylesheet' id='bricks-google-fonts-css' href='https://fonts.googleapis.com/css2?family=Lexend+Peta:wght@100;400&#038;display=swap' media='all' />\n"
