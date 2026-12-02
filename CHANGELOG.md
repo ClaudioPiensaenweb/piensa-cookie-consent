@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.2] - 2026-12-02
+
+### Fixed
+- **Local Google Fonts blocked as mixed content.** The copy is made from cron,
+  where WordPress behind LiteSpeed or a proxy does not know the site uses
+  HTTPS, so the stylesheet and the fonts inside it were saved with http://
+  addresses and emedemuro.es lost its fonts. The stylesheet is now linked
+  without a scheme and the fonts are referenced relative to it; copies saved
+  with http:// are made again.
+
 ## [2.1.1] - 2026-11-12
 
 ### Fixed
